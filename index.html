@@ -67,12 +67,46 @@ tr.gone td{opacity:.7}
 .empty{padding:24px;text-align:center;color:var(--muted)}
 .hit{font-family:var(--mono)}
 @media (max-width:520px){h1{font-size:1.35rem} th,td{padding:7px 8px}}
+
+/* Color pass: each ETF owns a hue, used on its tab, panel edge, bars and filters. */
+:root{--c-00400A:#ef7d1a;--c-00403A:#0e9eb0;--c-00405A:#dc3d78;--c-00406A:#3b6bdc;--c-00981A:#3fa844}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c-00400A:#ffa04d;--c-00403A:#3cc4d3;--c-00405A:#ff6f9f;--c-00406A:#7b9cff;--c-00981A:#7bd070}}
+:root[data-theme="dark"]{--c-00400A:#ffa04d;--c-00403A:#3cc4d3;--c-00405A:#ff6f9f;--c-00406A:#7b9cff;--c-00981A:#7bd070}
+[data-etf="00400A"]{--ec:var(--c-00400A)} [data-etf="00403A"]{--ec:var(--c-00403A)} [data-etf="00405A"]{--ec:var(--c-00405A)} [data-etf="00406A"]{--ec:var(--c-00406A)} [data-etf="00981A"]{--ec:var(--c-00981A)}
+body{background-image:linear-gradient(180deg,color-mix(in srgb,var(--c-00403A) 14%,var(--bg)),var(--bg) 280px)}
+h1{font-size:2rem;letter-spacing:.01em}
+.stripe{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:10px}
+.stripe span{flex:1}
+.stripe span:nth-child(1){background:var(--c-00400A)}
+.stripe span:nth-child(2){background:var(--c-00403A)}
+.stripe span:nth-child(3){background:var(--c-00405A)}
+.stripe span:nth-child(4){background:var(--c-00406A)}
+.stripe span:nth-child(5){background:var(--c-00981A)}
+.tab{border-top:3px solid var(--accent);background:var(--surface);border-color:var(--line);border-top-color:var(--accent)}
+.tab[data-etf]{border-top-color:var(--ec)}
+.tab[data-etf] b{color:var(--ec)}
+.tab[aria-selected="true"]{background:color-mix(in srgb,var(--ec,var(--accent)) 14%,var(--surface));border-color:var(--ec,var(--accent))}
+.tab[aria-selected="true"] b{color:var(--ec,var(--accent))}
+.panel[data-etf]{border-top:4px solid var(--ec)}
+.panel[data-etf] h2{color:var(--ec)}
+.chip b{color:var(--ec,var(--accent))}
+.panel[data-etf] .chip[aria-pressed="true"]{background:color-mix(in srgb,var(--ec) 18%,var(--surface));border-color:var(--ec);color:var(--ec)}
+.panel[data-etf] th.on{color:var(--ec)}
+.panel[data-etf] thead th{border-bottom:2px solid var(--ec)}
+.panel[data-etf] .w i{background:var(--ec);opacity:.85;height:8px}
+tbody tr:hover td{background:color-mix(in srgb,var(--ec,var(--accent)) 9%,transparent)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.pill{padding:1px 9px;border-radius:99px;display:inline-block}
+.pill.up{background:var(--up-soft)}
+.pill.down{background:var(--down-soft)}
+.tag{font-weight:700}
 </style>
 
 <div class="wrap">
   <header>
     <h1>ETF 持股追蹤</h1>
     <div class="meta" id="meta"></div>
+    <div class="stripe" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
   </header>
   <div class="tabs" role="tablist" id="tabs"></div>
   <main id="view"></main>
@@ -158,7 +192,7 @@ tr.gone td{opacity:.7}
   function renderTabs(){
     var h = '<button class="tab" role="tab" data-tab="all" aria-selected="'+(state.tab==='all')+'"><b>總覽</b><small>共同持股</small></button>';
     Object.keys(BUILT).forEach(function(c){
-      h += '<button class="tab" role="tab" data-tab="'+c+'" aria-selected="'+(state.tab===c)+'"><b>'+c+'</b><small>'+BUILT[c].info.name.replace('主動','')+'</small></button>';
+      h += '<button class="tab" role="tab" data-etf="'+c+'" data-tab="'+c+'" aria-selected="'+(state.tab===c)+'"><b>'+c+'</b><small>'+BUILT[c].info.name.replace('主動','')+'</small></button>';
     });
     document.getElementById('tabs').innerHTML = h;
   }
@@ -194,7 +228,7 @@ tr.gone td{opacity:.7}
     });
     shown = sortRows(shown, state.sort);
     var maxW = Math.max.apply(null, held.map(function(r){return r.weight}));
-    var h = '<section class="panel">';
+    var h = '<section class="panel" data-etf="'+code+'">';
     h += '<div class="title"><h2>'+code+' '+info.name+'</h2><span>'+info.issuer+' · '+dateStr(latest.date)+'</span></div>';
     h += '<div class="stats">';
     h += '<span class="chip static">持股<b>'+held.length+'</b></span>';
@@ -222,7 +256,7 @@ tr.gone td{opacity:.7}
     shown.forEach(function(r){
       var dcls = r.delta>0?'up':r.delta<0?'down':'';
       var tag = r.status==='new'?'<span class="tag t-new">新增</span>':r.status==='up'?'<span class="tag t-up">加碼</span>':r.status==='down'?'<span class="tag t-down">減碼</span>':r.status==='out'?'<span class="tag t-out">剔除</span>':'';
-      h += '<tr class="'+(r.status==='out'?'gone':'')+'"><td class="code">'+r.code+'</td><td>'+r.name+'</td><td class="n">'+fmt(r.shares)+'</td><td class="n"><span class="w">'+(r.weight>0?'<i style="width:'+Math.max(2,Math.round(r.weight/maxW*60))+'px"></i>':'')+pct(r.weight)+'</span></td><td class="n">'+(r.price==null?'—':r.price.toLocaleString('en-US'))+'</td><td class="n '+(r.pct>0?'up':r.pct<0?'down':'')+'">'+(r.pct==null?'—':(r.pct>0?'+':'')+r.pct.toFixed(2)+'%')+'</td><td class="n '+dcls+'">'+(r.delta===0?'0':sgn(r.delta))+'</td><td>'+tag+'</td></tr>';
+      h += '<tr class="'+(r.status==='out'?'gone':'')+'"><td class="code">'+r.code+'</td><td>'+r.name+'</td><td class="n">'+fmt(r.shares)+'</td><td class="n"><span class="w">'+(r.weight>0?'<i style="width:'+Math.max(2,Math.round(r.weight/maxW*60))+'px"></i>':'')+pct(r.weight)+'</span></td><td class="n">'+(r.price==null?'—':r.price.toLocaleString('en-US'))+'</td><td class="n '+(r.pct>0?'up':r.pct<0?'down':'')+'">'+(r.pct==null?'—':'<span class="pill '+(r.pct>0?'up':r.pct<0?'down':'')+'">'+(r.pct>0?'+':'')+r.pct.toFixed(2)+'%</span>')+'</td><td class="n '+dcls+'">'+(r.delta===0?'0':sgn(r.delta))+'</td><td>'+tag+'</td></tr>';
     });
     h += '</tbody></table></div></section>';
     return h;
@@ -251,7 +285,7 @@ tr.gone td{opacity:.7}
     h += '<div class="stats"><span class="chip static">不重複個股<b>'+Object.keys(map).length+'</b></span><span class="chip static">'+codes.length+' 檔都持有<b>'+all5+'</b></span></div>';
     h += '<div class="bar"><input id="q" type="search" placeholder="搜尋代號或名稱" value="'+state.q.replace(/"/g,'')+'" aria-label="搜尋代號或名稱"></div>';
     h += '<div class="scroll"><table><thead><tr>'+th('代號','code','',s)+th('名稱','name','',s)+th('持有檔數','count','n',s)+th('平均權重','avg','n',s);
-    codes.forEach(function(c){h+=th(c,'w'+c,'n',s)});
+    codes.forEach(function(c){h+=th('<span class="dot" style="background:var(--c-'+c+')"></span>'+c,'w'+c,'n',s)});
     h += '</tr></thead><tbody>';
     list.forEach(function(r){
       h += '<tr><td class="code">'+r.code+'</td><td>'+r.name+'</td><td class="n">'+r.count+'/'+codes.length+'</td><td class="n">'+pct(r.avg)+'</td>';
